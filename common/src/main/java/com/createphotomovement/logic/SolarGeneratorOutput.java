@@ -41,4 +41,22 @@ public final class SolarGeneratorOutput {
             speed = speed / 2;
         return speed;
     }
+
+    /**
+     * Whether a generator has to push its speed into the kinetic network.
+     *
+     * @param speed       the speed the shaft currently turns at
+     * @param generated   the speed the generator produces by itself
+     * @param lastApplied the generated speed at the last push
+     * @param driven      whether another source turns the shaft
+     */
+    public static boolean needsRotationUpdate(float speed, float generated, float lastApplied, boolean driven) {
+        if (generated != lastApplied)
+            return true;
+        if (!driven)
+            return speed != generated;
+        // A stronger source sets the pace, and that is fine. Only a generator that has
+        // become the faster one takes over.
+        return Math.abs(generated) > Math.abs(speed);
+    }
 }

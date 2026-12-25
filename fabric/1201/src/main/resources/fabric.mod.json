@@ -22,7 +22,8 @@
             "com.createphotomovement.CreatePhotomovementClient"
         ],
         "fabric-gametest": [
-            "com.createphotomovement.gametest.SolarWindmillGameTests"
+            "com.createphotomovement.gametest.SolarWindmillGameTests",
+            "com.createphotomovement.gametest.RegressionGameTests"
         ]
     },
     "mixins": [],

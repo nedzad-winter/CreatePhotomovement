@@ -53,6 +53,22 @@ There is one exception: `savedTagCarriesNoCapacity` reads the saved NBT, and
 `saveWithFullMetadata` received a `HolderLookup.Provider` in 1.21. This one method therefore
 lives in the test class itself and not in `common/`.
 
+### Regression scenarios — on all three targets
+
+`RegressionScenarios` and `ReloadScenarios` hold whole scenarios instead of single
+assertions, so each target only adds the annotation:
+
+| Test | Guards |
+|---|---|
+| `bearingJudgesStressByTheWholeNetwork` | the bearing uses the network total, not its own capacity |
+| `savingKeepsTheLiveCapacity` | saving zeroes the file, not the running game |
+| `startsWhenTheSailsLoadLate` | contraption entity arriving after the warmup |
+| `reloadCountsWindmillAndLoadOnce` | capacity and load unchanged after a reload |
+| `reloadCountsGeneratorOnce` | the same for vertical and horizontal generators |
+| `turningThePanelCountsAtOnce` | new direction within a few ticks, basic and advanced |
+| `drivenGeneratorStaysQuiet` | no update every tick while a faster source drives |
+| `pickingASailKeepsItsColour` | middle mouse button |
+
 ### Verified API facts
 
 All checked in the repo against the actual artifacts, not from memory:
@@ -126,7 +142,7 @@ values. This way the test measures the bonus and not the configuration.
 | `savedTagCarriesNoCapacity` | the saved NBT contains `Capacity=0` and `AddedCapacity=0` |
 | `disassemblingClearsTheOutput` | after disassembly 0 RPM **and** 0 SU |
 
-### Mixed sails — the only scenario on all three targets
+### Mixed sails — on all three targets
 
 `regularSailsNextToSolarSailsCount` builds a windmill from 5 solar and 4 Create sails next
 to a reference of 9 Create sails, and requires that the mixed windmill delivers more than
@@ -175,11 +191,14 @@ before serialization — and until now nothing guarded that.
 capacity, saves it the way the chunk would, and checks in the tag that `Capacity=0` and
 `AddedCapacity=0`.
 
-**Replaying the load process itself does not work.** I tried: save the block entity, discard
+**Replaying the load process naively does not work.** I tried: save the block entity, discard
 it, rebuild it from its own tag. The connection to the contraption entity then breaks
 permanently — after 80 ticks the bearing still reported `solarSails=0, speed=0`. Such a test
-measures the test setup, not the mod. The attempt has been removed; reloading remains
-checks A through C by hand.
+measures the test setup, not the mod.
+
+`ReloadScenarios` in `common/` does it properly: it keeps the contraption entity, detaches it
+from the old block entity and lets it find the new one after a chosen delay. That covers the
+block entity's side of a reload. A real server restart remains checks A through C by hand.
 
 ### Why the network capacity is measured and not the bearing's
 
@@ -228,13 +247,14 @@ in front of the panel, and the weather situation.
 
 ### Still open
 
-- Porting the remaining tests to neoforge/1201 and fabric/1201. So far exactly one scenario
-  runs there, `regularSailsNextToSolarSailsCount` (see below); the other 36 exist only on
+- Porting the remaining tests to neoforge/1201 and fabric/1201. So far the
+  mixed sails and the regression scenarios run there; the other 36 exist only on
   neoforge/1211.
 - Rain **on the panels**: cannot be produced in the arena, see
   [docs/test-world.md](test-world.md#why-rain-is-not-a-gametest). Manual as check F.
   For the windmill bearing, rain is automated.
-- Restart and chunk reload: not reachable by any GameTest, checks A through C.
+- A real server restart: not reachable by any GameTest, checks A through C. The block
+  entity's side of a reload is covered by `ReloadScenarios`.
 
 ## Important: the windmill bearing does NOT stand still at night
 

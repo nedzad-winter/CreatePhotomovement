@@ -20,8 +20,8 @@ public class SolarGeneratorRenderer extends KineticBlockEntityRenderer<SolarGene
             int light, int overlay) {
         BlockState shaftState = shaft(getRotationAxisOf(be));
         SuperByteBuffer superBuffer = CachedBuffers.block(shaftState);
-        if (be.canGeneratePower())
-            standardKineticRotationTransform(superBuffer, be, light);
+        // Always, even while the panel is covered: another source may be turning the shaft.
+        standardKineticRotationTransform(superBuffer, be, light);
         superBuffer.renderInto(ms, buffer.getBuffer(RenderType.solid()));
     }
 }

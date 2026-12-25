@@ -141,17 +141,6 @@ public class HorizontalSolarGeneratorBlock extends HorizontalKineticBlock
     }
 
     @Override
-    public void onPlace(BlockState state, net.minecraft.world.level.Level level, BlockPos pos, BlockState oldState,
-            boolean movedByPiston) {
-        super.onPlace(state, level, pos, oldState, movedByPiston);
-        // Trigger immediate update after placement or state change (rotation)
-        if (!level.isClientSide && state.getBlock() == this) {
-            level.getBlockEntity(pos, AllBlockEntityTypes.HORIZONTAL_SOLAR_GENERATOR.get())
-                    .ifPresent(HorizontalSolarGeneratorBlockEntity::forceUpdate);
-        }
-    }
-
-    @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return Shapes.block();
     }

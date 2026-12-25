@@ -269,8 +269,7 @@ public class SolarSailBlock extends WrenchableDirectionalBlock {
 
     @Override
     public ItemStack getCloneItemStack(BlockGetter world, BlockPos pos, BlockState state) {
-        // Fabric specific signature for getCloneItemStack on Block
-        return new ItemStack(AllBlocks.SOLAR_SAIL);
+        return new ItemStack(this);
     }
 
     @Override
