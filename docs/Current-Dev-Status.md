@@ -7,7 +7,7 @@ fixed bugs are in [bugs.md](bugs.md); released changes are in [../CHANGELOG.md](
 
 ## Current State
 
-- **Released version:** 0.4.0 (2026-11-14). The version number lives only in the root `gradle.properties`.
+- **Released version:** 0.4.0 (2026-11-14); 0.4.1 is prepared but not yet published. The version number lives only in the root `gradle.properties`.
 - **Targets** (see `settings.gradle`):
 
 | Target | Folder | Create version | Java |

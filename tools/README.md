@@ -30,6 +30,7 @@ writes a world into `neoforge/1211/run/saves/`; open it with the dev client.
 | --- | --- |
 | `make_showcase_world.py` | Every block of the mod in one compact display, for screenshots. The other two scripts build on this one. |
 | `make_guide_world.py` | One station per block with a board and live demos. |
+| `make_check_worlds.py` | Two small worlds for checks by eye: the shaft of a covered generator, and a windmill that has to run again after being unloaded. |
 | `make_short_world.py` | A film set that plays a YouTube Short by itself. |
 | `cut_short.py` | Cuts a recording of that film into the finished Short. Needs ffmpeg. |
 
