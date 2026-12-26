@@ -14,9 +14,9 @@ Create Photomovement is a [Create](https://github.com/Creators-of-Create/Create)
 
 | Block | Size | Power | Best for |
 | --- | --- | --- | --- |
-| Solar Generator | 1 block | 16 RPM / 16 SU, constant | A simple, steady source |
+| Solar Generator | 1 block | 16 RPM / 256 SU, constant | A simple, steady source |
 | Horizontal Solar Generator | 1 block | 16 RPM, output follows the sun | Sun-tracking output on one side |
-| Advanced Solar Generator | 1 block | 32 RPM / 32 SU, constant | Double the basic output |
+| Advanced Solar Generator | 1 block | 32 RPM / 512 SU, constant | Double the basic output |
 | Horizontal Advanced Solar Generator | 1 block | 32 RPM, output follows the sun | Double the sun-tracking output |
 | Solar Windmill Bearing | 1 block + sails | Scales with the number of sails | Large arrays |
 | Solar Sail | 1 sail | Boosts the windmill in sunlight and rain | The windmill's power |
@@ -29,7 +29,7 @@ Each generator comes in 17 colours (clear glass plus the 16 dye colours). Each s
 
 A reliable, vertical-facing power source.
 
-- **Output**: 16 RPM and 16 SU, constant.
+- **Output**: 16 RPM and 256 SU (16 SU per RPM), constant.
 - **Requirement**: Sky light of 12 or higher at the panel, so it needs direct sky access. It stops at night or when something covers it.
 - **Orientation**: Place it with the glass panel facing up.
 - **Rain**: Speed is halved to 8 RPM.
@@ -69,7 +69,7 @@ A directional version that follows the sun across the sky. Its output is a stres
 
 The basic generator with a brass casing for double the output.
 
-- **Output**: 32 RPM and 32 SU, constant.
+- **Output**: 32 RPM and 512 SU (16 SU per RPM), constant.
 - **Requirement**: The same as the basic Solar Generator.
 - **Rain**: Speed is halved to 16 RPM.
 - **Look**: Brass casing, with the shaft sides showing Create's brass gearbox texture.

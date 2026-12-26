@@ -7,7 +7,7 @@ A Create mod addon that adds **solar-powered rotation sources** to your mechanic
 ### Solar Generator
 A reliable, vertical-facing power source.
 
-- **Generation**: 16 RPM and 16 SU (constant)
+- **Generation**: 16 RPM and 256 SU (16 SU per RPM, constant)
 - **Requirement**: Light Level 12+ (needs direct sky access)
 - **Weather**: Speed is halved to 8 RPM during rain
 - **Orientation**: Must be placed with the glass panel facing up
@@ -27,7 +27,7 @@ A directional variant that tracks the sun's position.
 ### Advanced Solar Generator (NEW in 0.2.0!)
 A powerful upgrade with brass casing for 2x power output.
 
-- **Generation**: 32 RPM and 32 SU (double the basic version!)
+- **Generation**: 32 RPM and 512 SU (16 SU per RPM, double the basic version!)
 - **Requirement**: Same as basic Solar Generator
 - **Weather**: Speed is halved to 16 RPM during rain
 - **Crafting**: Upgrade your basic generator with brass components

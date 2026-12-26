@@ -1,6 +1,8 @@
 package com.createphotomovement.logic;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -82,5 +84,29 @@ class SolarGeneratorOutputTest {
     @DisplayName("the sky light threshold matches the README")
     void skyLightThreshold() {
         assertEquals(12, SolarGeneratorOutput.MIN_SKY_LIGHT);
+    }
+
+    @Test
+    void drivenByAFasterSourceNeedsNoUpdate() {
+        assertFalse(SolarGeneratorOutput.needsRotationUpdate(32, 16, 16, true));
+        // At night, turned by something else.
+        assertFalse(SolarGeneratorOutput.needsRotationUpdate(32, 0, 0, true));
+        assertFalse(SolarGeneratorOutput.needsRotationUpdate(-32, 16, 16, true));
+    }
+
+    @Test
+    void everyRealChangeNeedsAnUpdate() {
+        // Rain halves the speed, with and without another source.
+        assertTrue(SolarGeneratorOutput.needsRotationUpdate(16, 8, 16, false));
+        assertTrue(SolarGeneratorOutput.needsRotationUpdate(32, 8, 16, true));
+        // The stronger source slowed down or disappeared.
+        assertTrue(SolarGeneratorOutput.needsRotationUpdate(8, 16, 16, true));
+        assertTrue(SolarGeneratorOutput.needsRotationUpdate(0, 16, 16, false));
+    }
+
+    @Test
+    void steadyStateNeedsNoUpdate() {
+        assertFalse(SolarGeneratorOutput.needsRotationUpdate(16, 16, 16, false));
+        assertFalse(SolarGeneratorOutput.needsRotationUpdate(0, 0, 0, false));
     }
 }

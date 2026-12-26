@@ -16,19 +16,11 @@ import net.minecraft.world.level.block.state.BlockState;
 public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity {
 
     private boolean firstTick = true;
+    /** The generated speed the network was last told about. */
+    private float lastAppliedSpeed;
 
     public SolarGeneratorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
-    }
-
-    @Override
-    public void onLoad() {
-        super.onLoad();
-        // Force network update on chunk load to sync with kinetic network
-        if (level != null && !level.isClientSide) {
-            firstTick = true;
-            updateGeneratedRotation();
-        }
     }
 
     /** Speed multiplier over the basic generator. Overridden by the advanced variant. */
@@ -47,7 +39,11 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity {
 
     @Override
     public float calculateAddedStressCapacity() {
-        return PMConfigs.server().stressCapacity.get();
+        float capacity = PMConfigs.server().stressCapacity.get();
+        // Saved with the block; on load the network subtracts it from the saved total.
+        // Left at 0, the generator would be counted twice after every reload.
+        this.lastCapacityProvided = capacity;
+        return capacity;
     }
 
     protected boolean canGeneratePower() {
@@ -78,6 +74,23 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity {
         return level.canSeeSky(abovePos);
     }
 
+    /**
+     * Whether the network has to be told about a new speed.
+     *
+     * <p>
+     * Being turned faster by another source is a normal state, not a pending
+     * change. Treating it as one rebuilt the speed and sent a packet every tick.
+     */
+    private boolean needsRotationUpdate() {
+        return SolarGeneratorOutput.needsRotationUpdate(speed, getGeneratedSpeed(), lastAppliedSpeed, hasSource());
+    }
+
+    @Override
+    public void updateGeneratedRotation() {
+        super.updateGeneratedRotation();
+        lastAppliedSpeed = getGeneratedSpeed();
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -87,6 +100,8 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity {
 
         // Right after placement or chunk load the kinetic network has not seen this
         // block yet, so push an update even when nothing appears to have changed.
+        // Not in onLoad(): that runs before Create has subtracted the saved capacity from
+        // the network, and joining it early makes the generator count twice.
         if (firstTick) {
             firstTick = false;
             updateGeneratedRotation();
@@ -94,12 +109,9 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity {
             return;
         }
 
-        // Compare against the target speed rather than merely "generating yes/no":
-        // rain halves the speed without ever flipping canGeneratePower().
-        float targetSpeed = getGeneratedSpeed();
-        if (Math.abs(speed) != Math.abs(targetSpeed)
-                || (targetSpeed != 0 && Math.signum(speed) != Math.signum(targetSpeed))) {
+        // Compares speeds rather than merely "generating yes/no": rain halves the
+        // speed without ever flipping canGeneratePower().
+        if (needsRotationUpdate())
             updateGeneratedRotation();
-        }
     }
 }

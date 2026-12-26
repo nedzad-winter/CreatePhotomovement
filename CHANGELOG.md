@@ -2,11 +2,33 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-26
+
+### Fixed
+- **Solar Windmill standing still after loading**: approaching a windmill from far away could leave it stopped. It now starts as soon as its sails are loaded.
+- **Solar Windmill stopping although the network had enough power**: next to other generators, the bearing only looked at its own capacity and considered itself overstressed.
+- **Solar Windmill looking stopped after an autosave**: every save told the client the windmill had no capacity.
+- **Solar generators counted twice after a reload** (seen on NeoForge 1.21.1): reloading a world by day added a vertical generator's capacity to its network a second time, until the network was rebuilt. In the same way, a reloaded solar windmill could count its machines' load twice.
+- **Turning a horizontal generator with the wrench** now changes its output immediately instead of after up to 10 seconds.
+- **Less server load**: generators turned by a faster source, or turned at night, no longer send an update every tick.
+- **Shaft of a covered generator** now turns and is lit correctly when another source drives it.
+- **Tools**: a pickaxe now speeds up breaking the advanced generators on Fabric, and pickaxe and axe both work on the Solar Windmill Bearing on all versions.
+- **Fabric**: picking a coloured Solar Sail (middle mouse button) gives that colour instead of the white one, and the mod list shows the icon.
+- **Description**: the generators provide 256 SU and 512 SU (16 SU per RPM), not 16 and 32.
+
 ### Internal
 - **Short film set plays by itself**: the `Create Photomovement Short` world (`tools/showcase/make_short_world.py`) has a [FILM] button that plays all seven shots in one take (about 2.5 minutes), with black screens before and after. The camera is an invisible entity, so the mouse can't shift the picture, and three shots glide. New shot: an east- and a west-facing horizontal generator through a whole day, their stress gauges following the sun. The advanced shot now shows both generators over their cogwheels.
 - **Cutting the Short**: `tools/showcase/cut_short.py` turns a recording of the [FILM] run into the finished 1080x1920 Short with captions. It finds the film's start by the black screen, so no cut points have to be set by hand. Needs ffmpeg.
 - **Repository tidy-up**: one changelog (this file; the 0.1.2 entry was missing here and is now included) and one bug list (`docs/bugs.md`). `mic/` is now `media/`. New architecture documentation after arc42 in `docs/architecture/`, an index in `docs/README.md` and a guide to the scripts in `tools/README.md`. `docs/Current-Dev-Status.md` shows the current targets and version again. `tools/build_mod.sh` no longer tries to build the removed Forge target. The CI no longer writes into the repository's `gradle.properties`.
 - **Shared resources**: the 300 resource files that were byte-for-byte the same on all three targets (all blockstates, most models and textures, the German and Spanish translations, most Ponder schematics) now exist once, in `common/src/main/resources`, instead of three times. The jars contain the same files as before. A new headless test (`CommonResourcesTest`) fails if a file exists both in `common/` and in a target.
+- **New tests**: every fix above that can be checked without a screen has a test on all three targets. `tools/showcase/make_check_worlds.py` builds two worlds for the rest.
+
+### Supported Platforms
+- NeoForge 1.21.1
+- NeoForge 1.20.1 (also works on Forge 1.20.1)
+- Fabric 1.20.1
+
+---
 
 ## [0.4.0] - 2026-11-14
 

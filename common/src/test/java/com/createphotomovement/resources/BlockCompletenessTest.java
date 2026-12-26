@@ -131,4 +131,39 @@ class BlockCompletenessTest {
             element.getAsJsonArray().forEach(child -> collectModelReferences(child, into));
         }
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.createphotomovement.resources.Target#targets")
+    @DisplayName("every item model belongs to a block")
+    void noOrphanedItemModels(Target target) {
+        // This mod has no items besides its block items.
+        Set<String> orphans = new TreeSet<>(Target.baseNames(target.models().resolve("item")));
+        orphans.removeAll(blockNames(target));
+
+        if (!orphans.isEmpty())
+            fail(orphans.size() + " item model(s) no block uses in " + target + ":\n  "
+                    + String.join("\n  ", orphans));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.createphotomovement.resources.Target#targets")
+    @DisplayName("generators and the bearing have a tool that breaks them faster")
+    void machinesAreMineable(Target target) {
+        Path mineable = target.dataRoot().resolve("minecraft/tags").resolve(target.isMc1211() ? "block" : "blocks")
+                .resolve("mineable");
+        Set<String> tagged = new TreeSet<>();
+        for (String tool : List.of("axe", "pickaxe"))
+            readObject(mineable.resolve(tool + ".json")).getAsJsonArray("values")
+                    .forEach(value -> tagged.add(value.getAsString()));
+
+        // The sails are left out: they break almost instantly by hand.
+        List<String> missing = blockNames(target).stream()
+                .filter(name -> name.endsWith("generator") || name.endsWith("bearing"))
+                .map(name -> Target.MOD_ID + ":" + name)
+                .filter(name -> !tagged.contains(name))
+                .toList();
+
+        if (!missing.isEmpty())
+            fail(missing.size() + " block(s) without a tool in " + target + ":\n  " + String.join("\n  ", missing));
+    }
 }

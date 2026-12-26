@@ -17,36 +17,15 @@ public class HorizontalSolarGeneratorBlockEntity extends GeneratingKineticBlockE
     private float currentStressCapacity;
     private int updateTimer;
     private boolean firstTick = true;
+    /** The generated speed the network was last told about. */
+    private float lastAppliedSpeed;
+    /** The direction the capacity was last worked out for. */
+    private Direction lastFacing;
 
     public HorizontalSolarGeneratorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
         this.currentStressCapacity = PMConfigs.server().stressCapacity.get();
         this.updateTimer = 0;
-    }
-
-    @Override
-    public void onLoad() {
-        super.onLoad();
-        // Force recalculation and network update on chunk load
-        if (level != null && !level.isClientSide) {
-            // Reset firstTick to ensure we update on next tick
-            firstTick = true;
-            // Force immediate stress recalculation
-            updateStressCapacity();
-            // Always force network update on load to sync with kinetic network
-            updateGeneratedRotation();
-        }
-    }
-
-    /**
-     * Called when the block is rotated (e.g., by wrench).
-     * Forces an immediate recalculation of stress capacity.
-     */
-    public void forceUpdate() {
-        if (level != null && !level.isClientSide) {
-            updateTimer = 0; // Reset timer
-            updateStressCapacity();
-        }
     }
 
     @Override
@@ -73,6 +52,23 @@ public class HorizontalSolarGeneratorBlockEntity extends GeneratingKineticBlockE
         return capacity;
     }
 
+    /**
+     * Whether the network has to be told about a new speed.
+     *
+     * <p>
+     * Being turned faster by another source is a normal state, not a pending
+     * change. Treating it as one rebuilt the speed and sent a packet every tick.
+     */
+    private boolean needsRotationUpdate() {
+        return SolarGeneratorOutput.needsRotationUpdate(speed, getGeneratedSpeed(), lastAppliedSpeed, hasSource());
+    }
+
+    @Override
+    public void updateGeneratedRotation() {
+        super.updateGeneratedRotation();
+        lastAppliedSpeed = getGeneratedSpeed();
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -81,6 +77,8 @@ public class HorizontalSolarGeneratorBlockEntity extends GeneratingKineticBlockE
             return;
 
         // Immediate update on first tick (handles placement)
+        // Not in onLoad(): that runs before Create has subtracted the saved capacity from
+        // the network, and joining it early makes the generator count twice.
         if (firstTick) {
             firstTick = false;
             updateStressCapacity();
@@ -93,19 +91,22 @@ public class HorizontalSolarGeneratorBlockEntity extends GeneratingKineticBlockE
         // Per-tick poll: react instantly when canGeneratePower() flips
         // (front-face obstruction). Otherwise the 200-tick cycle below would
         // delay shaft start/stop by up to 10 seconds.
-        float targetSpeed = getGeneratedSpeed();
-        if (Math.abs(speed) != Math.abs(targetSpeed)) {
+        if (needsRotationUpdate())
             updateGeneratedRotation();
-        }
 
-        // Check every 10 seconds (200 ticks)
-        if (updateTimer++ >= 200) {
+        // Check every 10 seconds (200 ticks), and right away after a turn with the
+        // wrench: the output depends on where the panel looks. Asked here instead of in
+        // the block's onPlace(), which runs before this block entity knows its new state.
+        boolean turned = getBlockState().getValue(HorizontalSolarGeneratorBlock.HORIZONTAL_FACING) != lastFacing;
+        if (turned || updateTimer++ >= 200) {
             updateTimer = 0;
             updateStressCapacity();
         }
     }
 
     private void updateStressCapacity() {
+        lastFacing = getBlockState().getValue(HorizontalSolarGeneratorBlock.HORIZONTAL_FACING);
+
         // First check strict generation conditions (Light level 12 or higher, no
         // obstructions)
         if (!canGeneratePower()) {

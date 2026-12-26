@@ -29,8 +29,8 @@ public class HorizontalSolarGeneratorRenderer extends KineticBlockEntityRenderer
         Direction shaftDirection = facing.getOpposite();
         SuperByteBuffer halfShaft = CachedBuffers.partialFacing(AllPartialModels.SHAFT_HALF, blockState,
                 shaftDirection);
-        if (be.canGeneratePower())
-            standardKineticRotationTransform(halfShaft, be, light);
+        // Always, even while the panel is covered: another source may be turning the shaft.
+        standardKineticRotationTransform(halfShaft, be, light);
         halfShaft.renderInto(ms, buffer.getBuffer(RenderType.solid()));
     }
 }

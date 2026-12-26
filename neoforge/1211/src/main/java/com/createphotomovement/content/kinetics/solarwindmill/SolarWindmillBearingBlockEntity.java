@@ -50,6 +50,8 @@ public class SolarWindmillBearingBlockEntity extends WindmillBearingBlockEntity 
     private boolean hasSkyAccess = false;
     private float lastSolarMultiplier = -1;
     private int warmup = 10; // Delay before refreshing from contraption
+    /** Whether the contraption entity was there when we last looked. */
+    private boolean contraptionAttached = false;
 
     public SolarWindmillBearingBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -64,18 +66,25 @@ public class SolarWindmillBearingBlockEntity extends WindmillBearingBlockEntity 
         if (level == null || level.isClientSide)
             return;
 
-        // Handle warmup after world load - refresh from contraption
+        // Give the contraption entity a moment to load before reading its sails.
         if (warmup > 0) {
             warmup--;
             if (warmup == 0) {
-                // Force refresh from contraption after load delay
+                contraptionAttached = movedContraption != null;
                 updateGeneratedRotation();
             }
             return;
         }
 
+        // The entity can also load long after the bearing: blocks start ticking one
+        // ring of chunks earlier than entities, so a player walking up from afar wakes
+        // the bearing first. The windmill has to start whenever its sails arrive.
+        boolean attached = movedContraption != null;
+        boolean justAttached = attached && !contraptionAttached;
+        contraptionAttached = attached;
+
         float currentMultiplier = getSolarMultiplier();
-        if (Math.abs(currentMultiplier - lastSolarMultiplier) > 0.001f) {
+        if (justAttached || Math.abs(currentMultiplier - lastSolarMultiplier) > 0.001f) {
             lastSolarMultiplier = currentMultiplier;
             updateGeneratedRotation();
         }
@@ -222,13 +231,21 @@ public class SolarWindmillBearingBlockEntity extends WindmillBearingBlockEntity 
             compound.putInt("RegularSails", regularSailCount);
             compound.putInt("SolarSails", solarSailCount);
             compound.putBoolean("HasSkyAccess", hasSkyAccess);
-        } else {
-            // CRITICAL: Zero BOTH 'capacity' AND 'lastCapacityProvided' BEFORE
-            // super.write()!
-            this.capacity = 0;
-            this.lastCapacityProvided = 0;
+            super.write(compound, registries, clientPacket);
+            return;
         }
+
+        // The saved file must carry no capacity: after loading, the network would add
+        // it on top of what this bearing provides live and count the bearing twice.
+        // Only the file, though -- the running game keeps its values, because they are
+        // what the next packet tells the client.
+        float liveCapacity = capacity;
+        float liveCapacityProvided = lastCapacityProvided;
+        capacity = 0;
+        lastCapacityProvided = 0;
         super.write(compound, registries, clientPacket);
+        capacity = liveCapacity;
+        lastCapacityProvided = liveCapacityProvided;
     }
 
     @Override
@@ -266,27 +283,14 @@ public class SolarWindmillBearingBlockEntity extends WindmillBearingBlockEntity 
             if (net.initialized) {
                 // Force re-initialization with our zeroed values
                 net.initialized = false;
+                // Machines that are already loaded report their load themselves;
+                // handing over our saved total as well would count them twice.
+                this.stress = 0;
 
             }
         }
 
         super.initialize();
-    }
-
-    @Override
-    public void updateFromNetwork(float maxStress, float currentStress, int networkSize) {
-        // CRITICAL FIX: The KineticNetwork is calculating double capacity because it
-        // includes both unloadedCapacity (from initFromTE) AND our contribution via
-        // sources.
-        // We override this to recalculate the correct capacity ourselves.
-
-        // Calculate what OUR contribution should be
-        float ourCapacity = calculateAddedStressCapacity(); // per RPM
-        float ourSpeed = Math.abs(getGeneratedSpeed());
-        float correctTotalSU = ourCapacity * ourSpeed;
-
-        // Call parent with our corrected capacity instead of the network's wrong value
-        super.updateFromNetwork(correctTotalSU, currentStress, networkSize);
     }
 
     // Getters for display/debug

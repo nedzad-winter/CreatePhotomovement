@@ -152,4 +152,20 @@ class RecipeTest {
             fail(offenders.size() + " recipe(s) with a ragged pattern in " + target + ":\n  "
                     + String.join("\n  ", offenders));
     }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("com.createphotomovement.resources.Target#targets")
+    @DisplayName("no two recipes are the same")
+    void noDuplicateRecipes(Target target) {
+        java.util.Map<JsonObject, Path> seen = new java.util.HashMap<>();
+        List<String> offenders = new ArrayList<>();
+        for (Path file : Target.listJson(target.recipes())) {
+            Path first = seen.putIfAbsent(readObject(file), file);
+            if (first != null)
+                offenders.add(target.source(file) + " repeats " + target.source(first));
+        }
+
+        if (!offenders.isEmpty())
+            fail(offenders.size() + " duplicate recipe(s) in " + target + ":\n  " + String.join("\n  ", offenders));
+    }
 }

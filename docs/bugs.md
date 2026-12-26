@@ -259,3 +259,47 @@ When registering renderers for blocks extending Create mod classes:
 
 **Reference:**
 - 1.21.1 Implementation: Uses `BearingRenderer::new` (confirmed working)
+
+---
+
+## [Fixed] Findings of the code review (2026-12-25)
+**Status:** Fixed on all three targets unless noted. Not yet released.
+
+### Solar Windmill Bearing
+- **Stopped on a network with enough power.** `updateFromNetwork()` replaced the network's
+  capacity with the bearing's own, so any load above the bearing's own capacity counted as
+  overstress. The override is gone. This supersedes part 3 of the SU doubling fix above;
+  parts 1 and 2 are what prevents the doubling.
+- **Every save zeroed the live capacity.** `write()` set `capacity` and
+  `lastCapacityProvided` to 0 for the file and left them at 0 in the running game, so the
+  next packet told the client "0 capacity". The live values are now restored.
+- **Stood still after loading.** If the contraption entity loaded after the warmup, nothing
+  recalculated the windmill. It now does so whenever the entity attaches.
+- **Load counted twice on reload.** Reproduced on NeoForge 1.21.1 only. The re-initialization of an existing network handed over
+  the saved load on top of the load of the machines already loaded.
+- 1.20.1: after the warmup the speed was passed to the network as capacity for one tick.
+
+### Solar generators
+- **Capacity counted twice after a reload.** Reproduced on NeoForge 1.21.1 with the vertical
+  generators: 256 SU became 512. Create subtracts the saved `lastCapacityProvided` from the
+  saved network total when a block loads. The vertical generators never set that value, and
+  `onLoad()` pushed the generator into the network before Create got to subtract it.
+  `onLoad()` is gone; the first tick does the same at the right moment. The bug did not show
+  up in the tests on 1.20.1, but the code is the same there and got the same fix.
+- **Turning a horizontal panel took up to 10 seconds to count.** `onPlace()` runs before the
+  block entity knows its new state. The block entity now notices the turn in its own tick.
+- **A packet every tick while driven.** A generator turned by a faster source, or at night,
+  saw a permanent difference between its own speed and the shaft's and kept updating. See
+  `SolarGeneratorOutput.needsRotationUpdate`.
+- **Shaft drawn standing still and unlit** while the panel was covered and another source
+  turned it.
+
+### Resources
+- Fabric: advanced generators missing from the `mineable` tags; all targets: the Solar
+  Windmill Bearing too.
+- Fabric: picking a coloured Solar Sail gave the white one; the mod icon file was missing.
+- 1.21.1: two duplicate recipes. Unused item models and Ponder files removed.
+
+### Prevention
+Each point is covered by a test that runs on all three targets, see
+[gametests.md](gametests.md). Exception: the shaft rendering, which needs a client.

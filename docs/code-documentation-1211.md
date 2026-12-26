@@ -556,16 +556,22 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
 1. **Initialization:**
    ```java
    @Override
-   public void onLoad() {
-       super.onLoad();
-       if (level != null && !level.isClientSide) {
+   public void tick() {
+       super.tick();
+       // ...
+       if (firstTick) {
+           firstTick = false;
            updateGeneratedRotation();
+           notifyUpdate();
+           return;
        }
+       // ...
    }
    ```
-   - `onLoad()` is called when the block entity is first loaded (world load or chunk load)
-   - Forces an immediate update to sync with the kinetic network
-   - Important for preventing "ghost power" bugs after server restarts
+   - The first tick after placement or loading pushes the generator into the network
+   - Deliberately not done in `onLoad()`: that runs before Create has subtracted the saved
+     capacity from the network, so the generator would be counted twice after a reload
+
 
 2. **Speed Calculation:**
    ```java
@@ -594,12 +600,16 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
    ```java
    @Override
    public float calculateAddedStressCapacity() {
-       return PMConfigs.server().stressCapacity.get();
+       float capacity = PMConfigs.server().stressCapacity.get();
+       this.lastCapacityProvided = capacity;
+       return capacity;
    }
    ```
-   - Stress capacity (SU) determines how much load this generator can handle
-   - Read from config (default: 16 SU)
-   - Advanced variant overrides this to return 2x capacity
+   - Stress capacity determines how much load this generator can handle, **per RPM**
+   - Read from config (default: 16 SU per RPM, so 256 SU at 16 RPM)
+   - The advanced variant has the same value but turns twice as fast, so 512 SU in total
+   - `lastCapacityProvided` is saved with the block. On load the network subtracts it from
+     the saved total; without it the generator would be counted twice after every reload
 
 4. **Power Generation Check:**
    ```java
@@ -758,20 +768,6 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
    - Uses Create's built-in rotation system
    - Rotates in 90-degree increments around vertical axis
 
-5. **Force Update on Placement:**
-   ```java
-   @Override
-   public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
-       super.onPlace(state, level, pos, oldState, movedByPiston);
-       if (!level.isClientSide && state.getBlock() == this) {
-           withBlockEntityDo(level, pos, HorizontalSolarGeneratorBlockEntity::forceUpdate);
-       }
-   }
-   ```
-   - `onPlace()` runs when block is placed or changed
-   - Immediately tells the block entity to recalculate power
-   - Prevents delay before power generation starts
-
 **What this means for learning:**
 - Horizontal blocks use `HORIZONTAL_FACING` instead of `AXIS`
 - Different base classes provide different rotation behaviors
@@ -789,9 +785,10 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
    ```java
    private float currentStressCapacity;
    private int updateTimer;
-   private int warmup = 10;
+   private boolean firstTick = true;
+   private Direction lastFacing;
    ```
-   - Unlike vertical generators (fixed 16 SU), horizontal generators have variable capacity
+   - Unlike vertical generators (fixed 16 SU per RPM), horizontal generators have variable capacity
    - Capacity changes based on time of day and sun position
    - Checked every 10 seconds (200 ticks) for efficiency
 
@@ -988,15 +985,19 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
        if (level == null || level.isClientSide)
            return;
        
-       if (warmup > 0) {
-           warmup--;
-           if (warmup == 0) {
-               updateStressCapacity();
-           }
+       if (firstTick) {
+           firstTick = false;
+           updateStressCapacity();
+           updateGeneratedRotation();
+           notifyUpdate();
            return;
        }
        
-       if (updateTimer++ >= 200) {  // Every 10 seconds
+       if (needsRotationUpdate())
+           updateGeneratedRotation();
+       
+       boolean turned = getBlockState().getValue(HORIZONTAL_FACING) != lastFacing;
+       if (turned || updateTimer++ >= 200) {  // Every 10 seconds, or right after a turn
            updateTimer = 0;
            updateStressCapacity();
        }
@@ -1004,8 +1005,11 @@ public class SolarGeneratorBlockEntity extends GeneratingKineticBlockEntity
    ```
    
    **Explanation:**
-   - 10-tick warmup prevents immediate recalculation on chunk load
-   - After warmup, checks every 200 ticks (10 seconds)
+   - The first tick after placement or loading always recalculates
+   - `needsRotationUpdate()` reacts at once when the generated speed changes, but stays
+     quiet while a faster source merely turns the shaft
+   - Turning the panel with a wrench recalculates on the next tick
+   - Otherwise the capacity is checked every 200 ticks (10 seconds)
    - Infrequent checking improves performance
    - Players won't notice 10-second delays in gradual capacity changes
 
@@ -1341,12 +1345,17 @@ This is honest documentation about the learning process! The bug mentioned was s
            compound.putInt("RegularSails", regularSailCount);
            compound.putInt("SolarSails", solarSailCount);
            compound.putBoolean("HasSkyAccess", hasSkyAccess);
-       } else {
-           // CRITICAL: Zero both capacity fields BEFORE super.write()!
-           this.capacity = 0;
-           this.lastCapacityProvided = 0;
+           super.write(compound, registries, clientPacket);
+           return;
        }
+       // Zero both capacity fields in the file only, then put the live values back
+       float liveCapacity = capacity;
+       float liveCapacityProvided = lastCapacityProvided;
+       capacity = 0;
+       lastCapacityProvided = 0;
        super.write(compound, registries, clientPacket);
+       capacity = liveCapacity;
+       lastCapacityProvided = liveCapacityProvided;
    }
    
    @Override
@@ -1372,6 +1381,8 @@ This is honest documentation about the learning process! The bug mentioned was s
    - Forces fresh calculation from contraption
    - Ensures no stale data persists
    - Server resets everything, recalculates from scratch
+   - The running game must keep its values: every autosave calls this method too, and the
+     next packet would otherwise tell the client that the windmill has no capacity
 
 8. **Network Initialization Override:**
    ```java
@@ -1381,6 +1392,7 @@ This is honest documentation about the learning process! The bug mentioned was s
            KineticNetwork net = getOrCreateNetwork();
            if (net.initialized) {
                net.initialized = false;
+               this.stress = 0;  // loaded machines report their load themselves
            }
        }
        super.initialize();
@@ -1392,24 +1404,16 @@ This is honest documentation about the learning process! The bug mentioned was s
    - Prevents using cached/stale capacity values
    - Ensures our zeroed capacity is used, not old saved values
 
-9. **Network Update Override:**
-   ```java
-   @Override
-   public void updateFromNetwork(float maxStress, float currentStress, int networkSize) {
-       float ourCapacity = calculateAddedStressCapacity();
-       float ourSpeed = Math.abs(getGeneratedSpeed());
-       float correctTotalSU = ourCapacity * ourSpeed;
-       
-       super.updateFromNetwork(correctTotalSU, currentStress, networkSize);
-   }
-   ```
-   
-   **Purpose:**
-   - Network tries to tell us our capacity
-   - But network might have wrong (doubled) value
-   - We recalculate the correct value
-   - Pass our correct value to parent
-   - This fixes display issues in goggles/UI
+9. **No Network Update Override:**
+   - `updateFromNetwork()` is deliberately **not** overridden. The value it receives is the
+     capacity of the whole network, which is what decides whether the network is overstressed
+   - An earlier version replaced it with the bearing's own capacity. A windmill sharing a
+     network with other generators then stopped although there was power to spare
+
+10. **Late Contraption:**
+   - `solarTick()` recalculates once whenever the contraption entity appears, however late.
+     Blocks start ticking one ring of chunks before entities, so the bearing can be awake
+     long before its sails are loaded
 
 **What this means for learning:**
 - Complex systems require careful tracking of state
